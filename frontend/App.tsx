@@ -987,7 +987,15 @@ const App: React.FC = () => {
   const searchTokens = useMemo(() => tokenizeSearchQuery(searchQuery), [searchQuery]);
   // The "all items" feed is shuffled once per visit so low-ranked products get
   // seen too; in-stock items always come before out-of-stock ones. Category
-  // views and search results keep their curated/relevance order.
+  // views list in-stock first, then by item code (natural order, so series
+  // like 6005-1500 / 6005-1600 stay together). Search keeps relevance order.
+  const codeSortedProducts = useMemo(() => {
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+    return [...products].sort((a, b) => {
+      const stockDiff = Number(a.inStock === false) - Number(b.inStock === false);
+      return stockDiff || collator.compare(a.itemCode || '', b.itemCode || '');
+    });
+  }, [products]);
   const shuffledProducts = useMemo(() => {
     const shuffle = (list: Product[]) => {
       const result = [...list];
@@ -1003,7 +1011,7 @@ const App: React.FC = () => {
     ];
   }, [products]);
   const filteredProducts = useMemo(() => {
-    const baseList = filter === 'All' ? shuffledProducts : products;
+    const baseList = filter === 'All' ? shuffledProducts : codeSortedProducts;
     return baseList
       .filter(product => filter === 'All' || product.category === filter)
       .map((product, index) => ({
@@ -1017,7 +1025,7 @@ const App: React.FC = () => {
         return b.score - a.score || a.index - b.index;
       })
       .map(result => result.product);
-  }, [products, shuffledProducts, filter, searchTokens]);
+  }, [products, shuffledProducts, codeSortedProducts, filter, searchTokens]);
   const hasActiveSearch = searchTokens.length > 0 || Boolean(visualSearch);
   const searchResults = useMemo(() => {
     if (searchTokens.length === 0) return [];
